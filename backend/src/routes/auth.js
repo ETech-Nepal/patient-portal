@@ -40,6 +40,7 @@ authRouter.post('/request-otp', async (req, res) => {
     const challengeId = await createChallenge({
       goldenUid: identity.goldenUid,
       displayName: identity.displayName,
+      lookup: identity.lookup,
       otp,
     });
     const body = { ...generic, challengeId };
@@ -83,6 +84,8 @@ authRouter.post('/verify-otp', async (req, res) => {
     token,
     expiresIn: config.SESSION_JWT_TTL_SECONDS,
     patient: { name: result.subject.displayName || null },
+    // How the patient was found, for the "Request" view. Sent only after the code checks out.
+    lookup: result.lookup,
   });
 });
 

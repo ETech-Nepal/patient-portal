@@ -27,5 +27,10 @@ export const api = {
   requestOtp: (payload) => request('/auth/request-otp', { method: 'POST', body: payload }),
   verifyOtp: (payload) => request('/auth/verify-otp', { method: 'POST', body: payload }),
   logout: (token) => request('/auth/logout', { method: 'POST', token }),
-  summary: (token) => request('/me/summary', { token }),
+  // Adds the browser's own request to the trace the backend sends, for the "Request" view.
+  summary: async (token) => {
+    const data = await request('/me/summary', { token });
+    const browser = { method: 'GET', url: `${BASE}/me/summary`, headers: { Authorization: 'Bearer <patient session, hidden>' } };
+    return { ...data, trace: { browser, ...data.trace } };
+  },
 };

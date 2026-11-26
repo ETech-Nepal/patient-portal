@@ -4,6 +4,7 @@ import { useAuth } from '../auth.jsx';
 import { fmtDate, fmtDateTime } from '../format.js';
 import { ResultTable } from '../Results.jsx';
 import { Brand, Icon, useIndicator } from '../ui.jsx';
+import { FhirPanel } from '../FhirPanel.jsx';
 
 // The patient's own record. Layout matches the staff PRS UI:
 // nav | profile panel | timeline/lists | detail.
@@ -43,7 +44,7 @@ export function Dashboard() {
         <div className="prs-navfoot prs-label">Read-only<br />This session ends when you close the tab</div>
       </nav>
       {data
-        ? <Record data={data} name={session.patient?.name} error={error} loading={loading} onRefresh={load} />
+        ? <Record data={data} lookup={session.lookup} name={session.patient?.name} error={error} loading={loading} onRefresh={load} />
         : error ? (
           <main className="prs-search"><div className="prs-searchbox">
             <h1>Could not open your record</h1>
@@ -68,7 +69,10 @@ const visitItem = (e) => ({ kind: 'visit', id: e.id, date: e.date, title: e.type
 const reportItem = (r) => ({ kind: 'report', id: r.id, date: r.date, title: r.code, sub: [r.category, r.hospital].filter(Boolean).join(' · ') || 'Report', status: r.status, raw: r });
 const documentItem = (d) => ({ kind: 'document', id: d.id, date: d.date, title: d.title, sub: d.contentType || 'Document', status: null, raw: d });
 
-function Record({ data, name, error, loading, onRefresh }) {
+// Timeline circle icon and label for each kind of item; the colour comes from [data-kind] in styles.css.
+const KIND_LOOK = { visit: ['building', 'Visit'], report: ['report', 'Report'], document: ['document', 'Document'] };
+
+function Record({ data, lookup, name, error, loading, onRefresh }) {
   const [tab, setTab] = useState('timeline');
   const [sel, setSel] = useState(null); // { kind, id }
   const tabsRef = useIndicator(tab);
@@ -119,24 +123,26 @@ function Record({ data, name, error, loading, onRefresh }) {
           </button>
         </div>
         {error && <div className="prs-alert" role="alert">{error}</div>}
-        <div className="prs-list" key={tab} id="prs-panel" role="tabpanel" aria-labelledby={`prs-tab-${tab}`} aria-busy={loading}>
+        <div className={`prs-list ${tab === 'timeline' ? 'prs-timeline' : ''}`} key={tab} id="prs-panel" role="tabpanel" aria-labelledby={`prs-tab-${tab}`} aria-busy={loading}>
           {list.length === 0 && <p className="prs-empty prs-fadein">Nothing recorded.</p>}
           {list.map((i, n) => (
-            <Item key={`${i.kind}:${i.id}`} i={i} n={n} on={current === i} onClick={() => pick(i)} />
+            <Item key={`${i.kind}:${i.id}`} i={i} n={n} on={current === i} timeline={tab === 'timeline'} onClick={() => pick(i)} />
           ))}
         </div>
       </section>
       <Detail key={current ? `${current.kind}:${current.id}` : 'none'} item={current} />
+      <FhirPanel resource={data.fhir} trace={{ ...data.trace, lookup }} />
     </>
   );
 }
 
-function Item({ i, n, on, onClick }) {
+function Item({ i, n, on, timeline, onClick }) {
   return (
-    <button className={`prs-item prs-rise ${on ? 'on' : ''}`} style={{ '--i': Math.min(n, 9) }} aria-current={on ? 'true' : undefined} onClick={onClick}>
+    <button className={`prs-item prs-rise ${on ? 'on' : ''}`} style={{ '--i': Math.min(n, 9) }} data-kind={i.kind} aria-current={on ? 'true' : undefined} onClick={onClick}>
+      {timeline && <span className="prs-dot"><Icon name={KIND_LOOK[i.kind][0]} size={15} /></span>}
       <div className="prs-item-main">
         <div className="prs-item-title">{i.title}</div>
-        <div className="prs-item-sub">{fmtDate(i.date) || 'No date'}</div>
+        <div className="prs-item-sub">{fmtDate(i.date) || 'No date'}{timeline && <span className="prs-kind">{KIND_LOOK[i.kind][1]}</span>}</div>
         <div className="prs-item-sub">{i.sub}</div>
       </div>
       {i.status && <Status value={i.status} />}
@@ -244,7 +250,7 @@ function Detail({ item }) {
   const shown = report ? reportItem(report) : item;
   const x = shown.raw;
   return (
-    <section id="prs-detail" className="prs-detail prs-swap">
+    <section id="prs-detail" className="prs-detail prs-swap" data-kind={shown.kind}>
       {report && <button className="prs-btn ghost prs-back" onClick={() => setReport(null)}>Back to visit</button>}
       <header className="prs-dhead">
         <div>

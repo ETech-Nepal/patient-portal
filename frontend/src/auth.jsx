@@ -12,8 +12,8 @@ export function AuthProvider({ children }) {
     try { return JSON.parse(sessionStorage.getItem(KEY)) || null; } catch { return null; }
   });
 
-  const login = useCallback((token, patient) => {
-    const s = { token, patient };
+  const login = useCallback((token, patient, lookup) => {
+    const s = { token, patient, lookup };
     sessionStorage.setItem(KEY, JSON.stringify(s));
     setSession(s);
   }, []);

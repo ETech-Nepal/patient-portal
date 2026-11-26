@@ -9,7 +9,7 @@ import { redis } from './redis.js';
 // browser. OTPs are stored **hashed** (never plaintext), with Redis TTL doing
 // expiry. Works across multiple backend instances.
 //
-//   otp:challenge:<id>  → hash { goldenUid, displayName, otpHash, attempts }, TTL = OTP_TTL
+//   otp:challenge:<id>  → hash { goldenUid, displayName, lookup, otpHash, attempts }, TTL = OTP_TTL
 //   otp:cooldown:<gid>  → "1", TTL = resend cooldown
 
 const challengeKey = (id) => `otp:challenge:${id}`;
@@ -31,12 +31,12 @@ export async function resendWaitSeconds(goldenUid) {
 }
 
 // Create a challenge, store the hashed OTP, arm the resend cooldown, return the id.
-export async function createChallenge({ goldenUid, displayName, otp }) {
+export async function createChallenge({ goldenUid, displayName, lookup, otp }) {
   const challengeId = crypto.randomBytes(24).toString('hex');
   const key = challengeKey(challengeId);
   await redis
     .multi()
-    .hset(key, { goldenUid, displayName: displayName || '', otpHash: hashOtp(otp), attempts: 0 })
+    .hset(key, { goldenUid, displayName: displayName || '', lookup: JSON.stringify(lookup || null), otpHash: hashOtp(otp), attempts: 0 })
     .expire(key, config.OTP_TTL_SECONDS)
     .set(cooldownKey(goldenUid), '1', 'EX', config.OTP_RESEND_COOLDOWN_SECONDS)
     .exec();
@@ -65,5 +65,8 @@ export async function verifyChallenge(challengeId, otp) {
   }
 
   await redis.del(key); // single-use
-  return { ok: true, goldenUid: data.goldenUid, subject: { displayName: data.displayName || undefined } };
+  return {
+    ok: true, goldenUid: data.goldenUid, subject: { displayName: data.displayName || undefined },
+    lookup: JSON.parse(data.lookup || 'null'),
+  };
 }

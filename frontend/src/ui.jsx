@@ -12,6 +12,8 @@ const ICONS = {
   pulse: 'M3 12h4l3-8 4 16 3-8h4',
   refresh: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
   out: 'M15 4h4v16h-4M10 8l-4 4 4 4m-4-4h10',
+  report: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9',
+  document: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6m-6 4h6',
 };
 
 export function Icon({ name, size = 18, className }) {

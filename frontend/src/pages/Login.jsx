@@ -43,7 +43,7 @@ export function Login() {
     setError(''); setBusy(true);
     try {
       const res = await api.verifyOtp({ challengeId, otp: otp.trim() });
-      login(res.token, res.patient);
+      login(res.token, res.patient, res.lookup);
     } catch (err) {
       const left = err.data?.attemptsRemaining;
       setError(left != null ? `${err.message} (${left} attempts left)` : err.message);

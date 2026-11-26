@@ -14,5 +14,6 @@ export async function resolveIdentity({ healthId, phone }) {
     goldenUid: result.goldenUid,
     displayName: result.displayName || '',
     phone: result.phone || null,
+    lookup: result.lookup,
   };
 }
