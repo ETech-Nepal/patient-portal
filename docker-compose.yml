@@ -1,0 +1,54 @@
+# Patient-portal stack: Redis (OTP + JWT revocation) and the backend BFF.
+# The backend must also reach the OpenHIM core from the main OpenHIE stack, so it
+# joins that stack's network as an *external* network (adjust the name to match —
+# `docker network ls` shows it, typically <openhie-dir>_default).
+services:
+  redis:
+    image: redis:7-alpine
+    # Password-protected; data holds OTPs + session revocation state.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    networks: [portal-internal]
+    # Not published to the host — only the backend (same network) can reach it.
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      # Point at the in-network Redis; override REDIS_URL from .env if needed.
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+    depends_on: [redis]
+    ports:
+      - "4100:4100"          # expose the API to the frontend (put a TLS proxy in front in prod)
+    networks: [portal-internal, openhim]
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the browser bundle at build time — the URL the patient's
+        # browser uses to reach the backend (host-published port, not the
+        # in-network service name).
+        VITE_API_BASE: "${VITE_API_BASE:-http://localhost:4100}"
+    depends_on: [backend]
+    ports:
+      # 8080 is taken by openhim-core on this host, so the portal sits on 8090.
+      - "${PORTAL_PORT:-8090}:80"   # http://localhost:8090  (put a TLS proxy in front in prod)
+    networks: [portal-internal]
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+
+networks:
+  portal-internal:
+    driver: bridge
+  openhim:
+    # The OpenHIE stack's compose uses project `name: openhim` with a network
+    # also named `openhim`, so Compose creates it as `openhim_openhim`.
+    # Verify with `docker network ls`.
+    external: true
+    name: openhim_openhim

@@ -1,0 +1,23 @@
+{
+  "name": "patient-portal-backend",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Patient-portal BFF \u2014 OTP login, patient-scoped session tokens, and a read-only aggregate view over HAPI FHIR reached through OpenHIM.",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "dotenv": "^16.4.0",
+    "express": "^4.19.0",
+    "express-rate-limit": "^7.4.0",
+    "helmet": "^8.0.0",
+    "ioredis": "^5.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "pino": "^9.0.0",
+    "pino-http": "^10.0.0",
+    "pino-pretty": "^11.0.0",
+    "zod": "^3.23.0"
+  }
+}
