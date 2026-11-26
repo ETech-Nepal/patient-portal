@@ -32,37 +32,32 @@ frontend/   Vite + React — login + dashboard
 docker-compose.yml   Redis + backend + frontend
 ```
 
-## Run it (Docker, all three services)
-```bash
-cp backend/.env.example backend/.env       # fill in secrets; set CORS_ORIGIN=http://localhost:8080
-export REDIS_PASSWORD=$(openssl rand -hex 16)   # also put this in backend/.env REDIS_URL
-docker compose up --build
-# frontend → http://localhost:8080   backend → http://localhost:4100
-```
-The backend joins your OpenHIE stack's network — set the `openhie` external
-network name in `docker-compose.yml` to match (`docker network ls`).
+## Host it (etech-vm1)
+
+1. `openhim_single`: `./scripts/onboard-client.sh patient-portal "Patient Portal BFF" patient-portal`
+   (writes `keys/patient-portal.key.pem`). The patient-portal mediator must be running, with
+   `PORTAL_PATIENT_SHARED_SECRET` in `env/patient-portal-mediator.env`.
+2. `cp backend/.env.example backend/.env`. Set `SESSION_JWT_SECRET` to the mediator's
+   `PORTAL_PATIENT_SHARED_SECRET`, `CORS_ORIGIN` to the UI's https URL, the OpenHIM and Keycloak
+   URLs, `NODE_ENV=production`, and `DEMO_SHOW_OTP`.
+3. `.env` next to `docker-compose.yml`: `REDIS_PASSWORD=<openssl rand -hex 16>` and
+   `VITE_API_BASE=<the API's https URL>` (baked into the UI build).
+4. `docker compose up -d --build`. The backend runs as uid 1000 and must be able to read the key.
+5. `caddy_vps`: join the `patient-portal-internal` network and route the UI hostname to
+   `patient-portal-frontend:80` and the API hostname to `patient-portal-backend:4100`.
+
+There is no SMS gateway. With `DEMO_SHOW_OTP=true` the code is shown on screen, also for records
+with no phone, so **anyone who knows a Health ID can open that record**. Demo only: restrict who
+can reach the hostnames and take it down afterwards.
 
 ## Run it (dev)
 
-**Backend**
-```bash
-cd backend
-cp .env.example .env      # then fill SESSION_JWT_SECRET, OPENHIM_* , REDIS_URL
-npm install
-npm run dev               # http://localhost:4100  (needs Redis running)
-```
-Redis quick start: `docker run -p 6379:6379 redis:7-alpine` (dev), or use the compose file.
+The backend needs Redis, OpenHIM and Keycloak (an OpenHIE stack) and the `patient-portal` key.
 
-**Frontend**
 ```bash
-cd frontend
-cp .env.example .env      # VITE_API_BASE=http://localhost:4100
-npm install
-npm run dev               # http://localhost:5173
+cd backend  && cp .env.example .env && npm install && npm run dev   # http://localhost:4100
+cd frontend && cp .env.example .env && npm install && npm run dev   # http://localhost:5173
 ```
-
-In development with `SMS_PROVIDER=console`, the OTP is logged by the backend **and**
-returned as `devOtp` so you can test without a real SMS gateway.
 
 ## API (backend)
 | Method | Path | Auth | Purpose |

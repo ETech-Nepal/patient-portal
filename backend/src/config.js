@@ -15,22 +15,16 @@ const schema = z.object({
   SESSION_JWT_ISSUER: z.string().default('nepal-patient-portal'),
 
   // ── OpenHIM (system auth) — the backend is the OpenHIM *client* ──────────────
-  // The BFF calls the mediator ONLY through OpenHIM's dedicated patient-portal
-  // channel. Point this at that channel base, e.g.
-  //   https://openhim-core:5000/patient-portal
-  // The mediator exposes /resolve (identity lookup) and /summary (aggregate).
-  OPENHIM_PORTAL_URL: z.string().url(),
-  OPENHIM_TRUST_SELF_SIGNED: z.coerce.boolean().default(false),
+  // It calls the mediator only through OpenHIM's /patient-portal/* channel, as the
+  // Keycloak client `patient-portal` (private_key_jwt + DPoP; OpenHIM accepts nothing else).
+  OPENHIM_TX_URL: z.string().url(),             // e.g. http://openhim-core:5001 (inside the openhim network)
+  OPENHIM_PUBLIC_BASE_URL: z.string().url(),    // PUBLIC_BASE_URL of the stack; DPoP proofs name it
+  OPENHIM_TRUST_SELF_SIGNED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   FHIR_TIMEOUT_MS: z.coerce.number().default(15000),
-
-  // System auth to OpenHIM — prefer Keycloak client-credentials (production).
-  // OpenHIM validates the RS256 token and maps its `sub` to the portal client.
-  KEYCLOAK_TOKEN_URL: z.string().url().optional(),            // …/realms/<realm>/protocol/openid-connect/token
-  KEYCLOAK_CLIENT_ID: z.string().optional(),                  // e.g. patient-portal-bff
-  KEYCLOAK_CLIENT_SECRET: z.string().optional(),
-  // Fallback for local dev when Keycloak isn't wired yet: OpenHIM Basic auth.
-  OPENHIM_CLIENT_ID: z.string().optional(),
-  OPENHIM_CLIENT_PASSWORD: z.string().optional(),
+  KEYCLOAK_TOKEN_URL: z.string().url(),
+  KEYCLOAK_ISSUER: z.string().url(),            // exactly as in tokens
+  PORTAL_CLIENT_ID: z.string().default('patient-portal'),
+  PORTAL_CLIENT_KEY_PATH: z.string().default('/run/secrets/patient-portal.key.pem'),
 
   // Redis — backs the OTP/challenge store (TTL + multi-instance safe).
   REDIS_URL: z.string().default('redis://localhost:6379'),
@@ -47,22 +41,14 @@ const schema = z.object({
   // DEMO ONLY: show the code on screen, also for records with no phone. Anyone who
   // knows a Health ID can then open that record. Never enable for real service.
   DEMO_SHOW_OTP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-}).refine(
-  (c) => (c.KEYCLOAK_TOKEN_URL && c.KEYCLOAK_CLIENT_ID && c.KEYCLOAK_CLIENT_SECRET) ||
-         (c.OPENHIM_CLIENT_ID && c.OPENHIM_CLIENT_PASSWORD),
-  { message: 'configure Keycloak client-credentials (KEYCLOAK_*) or OpenHIM Basic auth (OPENHIM_CLIENT_ID/PASSWORD)' },
-);
+});
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
   console.error('Invalid env config:', parsed.error.format());
   process.exit(1);
 }
-const useKeycloak = Boolean(
-  parsed.data.KEYCLOAK_TOKEN_URL && parsed.data.KEYCLOAK_CLIENT_ID && parsed.data.KEYCLOAK_CLIENT_SECRET,
-);
 export const config = {
   ...parsed.data,
   OTP_PEPPER: parsed.data.OTP_PEPPER || parsed.data.SESSION_JWT_SECRET,
-  SYSTEM_AUTH_MODE: useKeycloak ? 'keycloak' : 'basic',
 };
